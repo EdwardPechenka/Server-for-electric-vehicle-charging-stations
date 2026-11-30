@@ -1,3 +1,6 @@
 go 1.26.0
 
-use ./gateway-go
+use (
+	./gateway-go
+	./simulator-go
+)
