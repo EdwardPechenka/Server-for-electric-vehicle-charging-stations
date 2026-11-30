@@ -27,5 +27,35 @@ services:
       timeout: 3s
       retries: 5
 
+  gateway:
+    build:
+      context: ./gateway-go
+    container_name: ev-gateway
+    environment:
+      PORT: "8080"
+      REDIS_ADDR: "redis:6379"
+    ports:
+      - "8080:8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend-py
+    container_name: ev-backend
+    environment:
+      DATABASE_URL: "postgresql://csms:csms_secret_password@postgres:5432/ev_csms"
+      REDIS_URL: "redis://redis:6379/0"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pg_data:
