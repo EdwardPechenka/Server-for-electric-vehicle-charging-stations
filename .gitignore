@@ -16,3 +16,8 @@ k8s/secret.yaml
 #IDE / OS
 .vscode/
 .DS_Store
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
