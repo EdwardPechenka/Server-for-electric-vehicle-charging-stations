@@ -75,8 +75,8 @@ flowchart TB
         end
     end
 
-    Sim -->|"ws://<PUBLIC_IP>/ocpp"| LB
-    User -->|"http://<PUBLIC_IP>/api, /docs"| LB
+    Sim -->|"ws://{PUBLIC_IP}/ocpp"| LB
+    User -->|"http://{PUBLIC_IP}/api, /docs"| LB
     LB --> Ingress
 
     Ingress -->|"/ocpp (Prefix)"| GWSvc
