@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EV CSMS — Control & Telemetry Dashboard</title>
+  <style>
+    :root {
+      --bg:#0b1120; --panel:#111a2e; --panel2:#17233d; --border:#243352;
+      --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8;
+      --green:#34d399; --amber:#fbbf24; --red:#f87171;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+    header { background:linear-gradient(90deg,#0f172a,#172554); border-bottom:1px solid var(--border); padding:14px 24px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+    .brand h1 { margin:0; font-size:20px; }
+    .brand p { margin:2px 0 0; font-size:13px; color:var(--muted); }
+    .controls { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .badge { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; font-size:12px; font-weight:600; background:rgba(56,189,248,.12); color:var(--accent); border:1px solid rgba(56,189,248,.3); }
+    .badge.ok { background:rgba(52,211,153,.12); color:var(--green); border-color:rgba(52,211,153,.3); }
+    .badge.warn { background:rgba(251,191,36,.12); color:var(--amber); border-color:rgba(251,191,36,.3); }
+    .badge.err { background:rgba(248,113,113,.12); color:var(--red); border-color:rgba(248,113,113,.3); }
+    .dot { width:8px; height:8px; border-radius:50%; background:currentColor; }
+    button, a.btn { background:var(--panel2); color:var(--text); border:1px solid var(--border); padding:7px 13px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; text-decoration:none; }
+    button:hover, a.btn:hover { border-color:var(--accent); color:#fff; }
+    button.primary { background:#0284c7; border-color:#0ea5e9; color:#fff; }
+    nav.tabs { display:flex; gap:8px; padding:10px 24px 0; border-bottom:1px solid var(--border); background:var(--panel); overflow-x:auto; }
+    .tab-btn { background:transparent; border:none; border-bottom:2px solid transparent; border-radius:0; padding:10px 14px; color:var(--muted); font-size:14px; }
+    .tab-btn.active { color:var(--accent); border-bottom-color:var(--accent); }
+    main { max-width:1380px; margin:0 auto; padding:20px 24px 48px; }
+    .tab-pane { display:none; }
+    .tab-pane.active { display:block; }
+    .grid-4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; margin-bottom:18px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:18px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; }
+    .card h2 { margin:0 0 12px; font-size:15px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+    .kpi-label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; }
+    .kpi-val { font-size:28px; font-weight:700; margin-top:6px; color:#fff; }
+    .kpi-sub { font-size:12px; color:var(--muted); margin-top:4px; }
+    input[type="text"], input[type="number"], select { background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 10px; font-size:13px; }
+    input:focus, select:focus { outline:none; border-color:var(--accent); }
+    .table-wrap { overflow-x:auto; max-height:430px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { padding:9px 11px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap; }
+    th { background:var(--panel2); color:var(--muted); font-weight:600; position:sticky; top:0; z-index:1; }
+    #tab-network .grid-2 td { white-space:normal; }
+    tr.clickable { cursor:pointer; }
+    tr.clickable:hover { background:rgba(56,189,248,.08); }
+    tr.selected { background:rgba(56,189,248,.16); }
+    .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12px; }
+    .code-box { background:#060a14; border:1px solid var(--border); border-radius:8px; padding:12px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12px; color:#cbd5e1; overflow-x:auto; white-space:pre; }
+    .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:14px; }
+    .field label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+    .field input, .field select { width:100%; }
+    .chart-box { width:100%; background:#080e1c; border:1px solid var(--border); border-radius:10px; padding:10px; }
+    .muted { color:var(--muted); font-size:13px; }
+    .flow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px; background:#080e1c; border:1px solid var(--border); border-radius:10px; margin-bottom:14px; }
+    .flow-node { background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:8px 12px; font-size:12px; }
+    .flow-node strong { display:block; color:var(--accent); margin-bottom:2px; }
+    .arrow { color:var(--muted); font-weight:700; }
+    @media (max-width:720px) { .grid-2 { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>EV CSMS — Control & Telemetry Dashboard</h1>
+      <p>OCPP 1.6-J Microservices (Go Gateway + Redis Pub/Sub + Python FastAPI + PostgreSQL)</p>
+    </div>
+    <div class="controls">
+      <span id="healthBadge" class="badge"><span class="dot"></span>Checking API...</span>
+      <span id="runtimeBadge" class="badge">Runtime: ...</span>
+      <label class="muted" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+        <input id="autoRefresh" type="checkbox" checked /> Auto-refresh (2s)
+      </label>
+      <button class="primary" onclick="refreshAll()">Refresh Now</button>
+      <a class="btn" href="/docs" target="_blank">Swagger UI</a>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="switchTab('live', this)">1. Live Stations & Transactions</button>
+    <button class="tab-btn" onclick="switchTab('network', this)">2. Network Topology & КМ Diagnostics</button>
+    <button class="tab-btn" onclick="switchTab('smo', this)">3. Queueing Model (СМО M/M/N — ЛР 2/5)</button>
+  </nav>
+
+  <main>
+    <section id="tab-live" class="tab-pane active">
+      <div class="grid-4">
+        <div class="card">
+          <div class="kpi-label">Virtual Charge Points</div>
+          <div id="kpiStations" class="kpi-val">0</div>
+          <div class="kpi-sub">Registered via OCPP WebSocket</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Charging Transactions</div>
+          <div id="kpiTx" class="kpi-val">0</div>
+          <div id="kpiTxSub" class="kpi-sub">Completed: 0 | Active: 0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Total Energy Delivered</div>
+          <div id="kpiEnergy" class="kpi-val">0.00 kWh</div>
+          <div id="kpiEnergySub" class="kpi-sub">Avg per session: 0 Wh</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Measured Arrival Rate (λ)</div>
+          <div id="kpiRate" class="kpi-val">—</div>
+          <div id="kpiLastUpdate" class="kpi-sub">Last sync: —</div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:18px;">
+        <div class="card">
+          <h2>
+            <span>Transactions (click row to inspect MeterValues)</span>
+            <input id="txSearch" type="text" placeholder="Filter by SIM_001 / status..." oninput="renderTransactions()" />
+          </h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Station</th><th>Status</th><th>Energy (Wh)</th><th>Start → Stop</th><th>RFID Tag</th><th>Started (UTC)</th></tr>
+              </thead>
+              <tbody id="txBody"><tr><td colspan="7" class="muted">Loading transactions...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Transaction Telemetry (MeterValues)</span>
+            <span id="samplesBadge" class="badge">Select a transaction</span>
+          </h2>
+          <div id="samplesChartWrap" class="chart-box" style="margin-bottom:12px;min-height:175px;display:flex;align-items:center;justify-content:center;">
+            <span class="muted">Click any transaction on the left to plot its Wh curve</span>
+          </div>
+          <div class="table-wrap" style="max-height:220px;">
+            <table>
+              <thead><tr><th>#</th><th>Meter Value</th><th>Timestamp</th><th>Raw Fields</th></tr></thead>
+              <tbody id="samplesBody"><tr><td colspan="4" class="muted">No transaction selected</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Registered Charging Stations (/api/stations)</span>
+          <span id="stationsCountBadge" class="badge">0 stations</span>
+        </h2>
+        <div class="table-wrap" style="max-height:300px;">
+          <table>
+            <thead id="stationsHead"><tr><th>Station</th></tr></thead>
+            <tbody id="stationsBody"><tr><td class="muted">Loading stations...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-network" class="tab-pane">
+      <div class="card" style="margin-bottom:18px;">
+        <h2>
+          <span>End-to-End Packet Path (OSI L3–L7, NAT/PAT & DNS — КМ ЛР 5, 6, 8, 11)</span>
+          <button onclick="loadNetwork()">Run Live Probes</button>
+        </h2>
+        <div class="flow">
+          <div class="flow-node"><strong>Client / Simulator</strong><span id="netClientIp" class="mono">...</span></div>
+          <span class="arrow">→</span>
+          <div class="flow-node"><strong>Azure LB (NAT / PAT :80)</strong><span id="netEntryHost" class="mono">...</span></div>
+          <span class="arrow">→</span>
+          <div class="flow-node"><strong>NGINX Ingress (L7 Routing)</strong><span class="mono">/ocpp → :8080 | /api → :8000</span></div>
+          <span class="arrow">→</span>
+          <div class="flow-node"><strong>Backend Pod (CNI Overlay)</strong><span id="netPodInfo" class="mono">...</span></div>
+          <span class="arrow">→</span>
+          <div class="flow-node"><strong>CoreDNS → ClusterIP Services</strong><span class="mono">gateway / redis / postgres</span></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Internal Service</th><th>DNS Hostname</th><th>Resolved IP</th><th>Port</th><th>Protocol / Layer</th><th>TCP Connect Status</th><th>RTT (ms)</th></tr>
+            </thead>
+            <tbody id="netProbesBody"><tr><td colspan="7" class="muted">Running live probes...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Mapping to «Комп'ютерні мережі» (КМ)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>КМ Lab</th><th>Network Concept</th><th>Real Implementation in EV CSMS</th></tr></thead>
+              <tbody>
+                <tr><td>ЛР 5</td><td>TCP/IP, Wireshark, tcpdump</td><td>Live TCP 3-way handshake + HTTP Upgrade to WebSocket (OCPP 1.6-J JSON)</td></tr>
+                <tr><td>ЛР 6</td><td>DNS & HTTP services</td><td>Kubernetes CoreDNS resolves <span class="mono">gateway</span>, <span class="mono">redis</span>, <span class="mono">postgres</span> to ClusterIP</td></tr>
+                <tr><td>ЛР 7</td><td>Routing & Load Balancing</td><td>Azure CNI Overlay routing + NGINX L7 ingress balancing across 2 gateway pods</td></tr>
+                <tr><td>ЛР 8</td><td>Logical Segmentation (VLAN)</td><td>Isolated Kubernetes Namespace <span class="mono">ev-csms</span> + separate ClusterIP subnet</td></tr>
+                <tr><td>ЛР 11</td><td>NAT / PAT</td><td>Azure Standard Load Balancer maps Public IP:80 → NodePort → Pod ports 8080/8000</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Packet Capture Commands (Wireshark / tcpdump — ЛР 5)</h2>
+          <p class="muted" style="margin-top:0;">Run during live <span class="mono">make aks-sim</span> to inspect OCPP frames on OSI L3–L7:</p>
+          <div id="captureSnippets" class="code-box">Loading commands...</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-smo" class="tab-pane">
+      <div class="card" style="margin-bottom:18px;">
+        <h2>
+          <span>Queueing Theory Model of OCPP Gateway & DB (СМО M/M/N + Jackson Network — ЛР 2 & ЛР 5)</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button onclick="syncLambdaFromLive()">Pull λ from Live DB</button>
+            <button class="primary" onclick="calcSMO()">Recalculate</button>
+          </div>
+        </h2>
+        <div class="form-grid">
+          <div class="field"><label>Arrival Rate Λ (req/s)</label><input id="smoLambda" type="number" step="0.5" min="0.1" value="40" oninput="calcSMO()" /></div>
+          <div class="field"><label>Gateway Service Time ϑ₁ (ms)</label><input id="smoTheta1" type="number" step="1" min="0.5" value="25" oninput="calcSMO()" /></div>
+          <div class="field"><label>Gateway Replicas N</label><input id="smoN" type="number" step="1" min="1" max="10" value="2" oninput="calcSMO()" /></div>
+          <div class="field">
+            <label>Model Level (ЛР 2 / ЛР 5)</label>
+            <select id="smoMode" onchange="calcSMO()">
+              <option value="1">1-Level M/M/N (Gateway)</option>
+              <option value="2" selected>2-Level Jackson (Gateway + DB)</option>
+            </select>
+          </div>
+          <div class="field"><label>I/O Feedback Prob p</label><input id="smoP" type="number" step="0.05" min="0" max="0.9" value="0.30" oninput="calcSMO()" /></div>
+          <div class="field"><label>DB/Redis Time ϑ₂ (ms)</label><input id="smoTheta2" type="number" step="1" min="0.5" value="8" oninput="calcSMO()" /></div>
+          <div class="field"><label>I/O Channels C (DB pool)</label><input id="smoC" type="number" step="1" min="1" max="20" value="4" oninput="calcSMO()" /></div>
+        </div>
+        <div id="smoStatusBanner" style="margin-bottom:14px;"></div>
+        <div class="grid-4">
+          <div class="card" style="background:var(--panel2);"><div class="kpi-label">Gateway Utilization (ρ₁)</div><div id="outRho" class="kpi-val">—</div><div id="outCritLambda" class="kpi-sub">λ_crit = —</div></div>
+          <div class="card" style="background:var(--panel2);"><div class="kpi-label">Mean Queue Length (L)</div><div id="outL" class="kpi-val">—</div><div id="outLittle" class="kpi-sub">Little's Law: Λ·W = —</div></div>
+          <div class="card" style="background:var(--panel2);"><div class="kpi-label">Mean Wait Time (W)</div><div id="outW" class="kpi-val">—</div><div id="outPw" class="kpi-sub">Erlang-C P(W&gt;0) = —</div></div>
+          <div class="card" style="background:var(--panel2);"><div class="kpi-label">Mean Sojourn Time (U)</div><div id="outU" class="kpi-val">—</div><div class="kpi-sub">Total time in system</div></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Scaling Impact: Wait Time W(N) for N = 1..5 Replicas</h2>
+          <div id="smoChart" class="chart-box" style="min-height:240px;"></div>
+        </div>
+        <div class="card">
+          <h2>Scaling Table (N = 1..5 Gateway Replicas)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Replicas N</th><th>ρ₁</th><th>P(W&gt;0)</th><th>Queue L</th><th>Wait W (ms)</th><th>Sojourn U (ms)</th><th>Regime</th></tr></thead>
+              <tbody id="smoTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let allTransactions = [];
+    let allStations = [];
+    let selectedTxId = null;
+    let measuredLambda = null;
+    let refreshTimer = null;
+
+    function esc(v) {
+      return String(v ?? "").replace(/[&<>"']/g, s => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[s]));
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return "—";
+      try { return new Date(iso).toISOString().replace("T", " ").slice(0, 19); }
+      catch { return String(iso); }
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + id).classList.add("active");
+      btn.classList.add("active");
+      if (id === "network") loadNetwork();
+      if (id === "smo") calcSMO();
+    }
+
+    async function refreshAll() {
+      try {
+        const [hRes, sRes, tRes] = await Promise.all([
+          fetch("/healthz"),
+          fetch("/api/stations"),
+          fetch("/api/transactions")
+        ]);
+        const hb = document.getElementById("healthBadge");
+        if (hRes.ok) {
+          hb.className = "badge ok";
+          hb.innerHTML = '<span class="dot"></span>API Healthy (200 OK)';
+        } else {
+          hb.className = "badge err";
+          hb.innerHTML = '<span class="dot"></span>API Error';
+        }
+        allStations = sRes.ok ? await sRes.json() : [];
+        allTransactions = tRes.ok ? await tRes.json() : [];
+        renderKPIs();
+        renderTransactions();
+        renderStations();
+        if (selectedTxId !== null) loadSamples(selectedTxId, true);
+      } catch (err) {
+        const hb = document.getElementById("healthBadge");
+        hb.className = "badge err";
+        hb.innerHTML = '<span class="dot"></span>Disconnected';
+      }
+    }
+
+    function renderKPIs() {
+      document.getElementById("kpiStations").textContent = allStations.length;
+      document.getElementById("stationsCountBadge").textContent = `${allStations.length} stations`;
+
+      const totalTx = allTransactions.length;
+      const completed = allTransactions.filter(t => String(t.status || "").toLowerCase() === "completed").length;
+      document.getElementById("kpiTx").textContent = totalTx;
+      document.getElementById("kpiTxSub").textContent = `Completed: ${completed} | Active: ${totalTx - completed}`;
+
+      const totalWh = allTransactions.reduce((acc, t) => {
+        const wh = Number(t.energy_wh ?? ((t.meter_stop != null && t.meter_start != null) ? (t.meter_stop - t.meter_start) : 0));
+        return acc + (Number.isFinite(wh) ? wh : 0);
+      }, 0);
+      document.getElementById("kpiEnergy").textContent = (totalWh / 1000).toFixed(2) + " kWh";
+      document.getElementById("kpiEnergySub").textContent = `Avg per session: ${totalTx ? Math.round(totalWh / totalTx) : 0} Wh`;
+
+      const times = allTransactions
+        .map(t => t.started_at ? new Date(t.started_at).getTime() : NaN)
+        .filter(Number.isFinite)
+        .sort((a, b) => a - b);
+
+      if (times.length >= 2) {
+        const burst = [times[times.length - 1]];
+        for (let i = times.length - 2; i >= 0; i--) {
+          if ((burst[0] - times[i]) / 1000 <= 60) burst.unshift(times[i]);
+          else break;
+        }
+        const spanSec = Math.max(1, (burst[burst.length - 1] - burst[0]) / 1000);
+        measuredLambda = Number(((burst.length * 7) / spanSec).toFixed(2));
+        document.getElementById("kpiRate").textContent = measuredLambda + " msg/s";
+      } else {
+        measuredLambda = null;
+        document.getElementById("kpiRate").textContent = "—";
+      }
+      document.getElementById("kpiLastUpdate").textContent = "Last sync: " + new Date().toLocaleTimeString();
+    }
+
+    function renderTransactions() {
+      const q = (document.getElementById("txSearch").value || "").trim().toLowerCase();
+      const filtered = allTransactions.filter(t => {
+        if (!q) return true;
+        return String(t.station_id || "").toLowerCase().includes(q)
+          || String(t.status || "").toLowerCase().includes(q)
+          || String(t.id_tag || "").toLowerCase().includes(q)
+          || String(t.id || "").includes(q);
+      });
+      const tbody = document.getElementById("txBody");
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="muted">No transactions found. Run make aks-sim or make local-sim.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = filtered.slice(0, 100).map(t => {
+        const st = String(t.status || "Active");
+        const stClass = st.toLowerCase() === "completed" ? "ok" : "warn";
+        const energy = t.energy_wh ?? (t.meter_stop != null ? t.meter_stop - t.meter_start : "—");
+        const sel = t.id === selectedTxId ? "selected" : "";
+        return `
+          <tr class="clickable ${sel}" onclick="loadSamples(${t.id})">
+            <td class="mono">#${esc(t.id)}</td>
+            <td class="mono"><strong>${esc(t.station_id)}</strong></td>
+            <td><span class="badge ${stClass}">${esc(st)}</span></td>
+            <td class="mono">${esc(energy)}</td>
+            <td class="mono">${esc(t.meter_start ?? "—")} → ${esc(t.meter_stop ?? "—")}</td>
+            <td class="mono">${esc(t.id_tag ?? "—")}</td>
+            <td class="mono">${esc(fmtTime(t.started_at))}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    function renderStations() {
+      const head = document.getElementById("stationsHead");
+      const body = document.getElementById("stationsBody");
+      if (!allStations.length) {
+        head.innerHTML = "<tr><th>Stations</th></tr>";
+        body.innerHTML = '<tr><td class="muted">No stations registered yet.</td></tr>';
+        return;
+      }
+      const preferred = ["id", "status", "vendor", "model", "last_seen"];
+      const allKeys = Object.keys(allStations[0]);
+      const cols = [...preferred.filter(k => allKeys.includes(k)), ...allKeys.filter(k => !preferred.includes(k))];
+      head.innerHTML = "<tr>" + cols.map(c => `<th>${esc(c)}</th>`).join("") + "</tr>";
+      body.innerHTML = allStations.slice(0, 100).map(s =>
+        "<tr>" + cols.map(c => {
+          const val = s[c];
+          if (c === "status") {
+            const low = String(val).toLowerCase();
+            const cls = low.includes("online") || low.includes("avail") ? "ok" : "warn";
+            return `<td><span class="badge ${cls}">${esc(val)}</span></td>`;
+          }
+          if (c === "last_seen" || c.endsWith("_at")) {
+            return `<td class="mono">${esc(fmtTime(val))}</td>`;
+          }
+          return `<td class="mono">${esc(val)}</td>`;
+        }).join("") + "</tr>"
+      ).join("");
+    }
+
+    async function loadSamples(txId, silent = false) {
+      selectedTxId = txId;
+      if (!silent) renderTransactions();
+      document.getElementById("samplesBadge").textContent = `Tx #${txId}`;
+      try {
+        const res = await fetch(`/api/transactions/${txId}/samples`);
+        const samples = res.ok ? await res.json() : [];
+        const tbody = document.getElementById("samplesBody");
+        if (!samples.length) {
+          tbody.innerHTML = '<tr><td colspan="4" class="muted">No MeterValues recorded for this transaction.</td></tr>';
+          document.getElementById("samplesChartWrap").innerHTML = '<span class="muted">No samples to plot</span>';
+          return;
+        }
+        const parsed = samples.map((m, idx) => ({
+          idx: idx + 1,
+          val: Number(m.value_wh ?? m.meter_wh ?? m.value ?? m.meter_value ?? m.energy_wh ?? 0),
+          ts: m.timestamp ?? m.sampled_at ?? m.recorded_at ?? m.created_at ?? "",
+          raw: m
+        }));
+        tbody.innerHTML = parsed.map(p => `
+          <tr>
+            <td class="mono">${p.idx}</td>
+            <td class="mono"><strong>${esc(p.val)} Wh</strong></td>
+            <td class="mono">${esc(fmtTime(p.ts))}</td>
+            <td class="mono" style="color:var(--muted);">${esc(JSON.stringify(p.raw))}</td>
+          </tr>`).join("");
+        renderSamplesSVG(parsed);
+      } catch (e) {
+        document.getElementById("samplesBody").innerHTML = '<tr><td colspan="4" class="muted">Error loading samples</td></tr>';
+      }
+    }
+
+    function renderSamplesSVG(points) {
+      const wrap = document.getElementById("samplesChartWrap");
+      const w = 520, h = 165, padL = 62, padR = 24, padT = 20, padB = 28;
+      const vals = points.map(p => p.val);
+      const minV = Math.min(...vals), maxV = Math.max(...vals), span = maxV - minV || 1;
+      const coords = points.map((p, i) => ({
+        x: padL + (points.length === 1 ? (w - padL - padR) / 2 : (i / (points.length - 1)) * (w - padL - padR)),
+        y: h - padB - ((p.val - minV) / span) * (h - padT - padB),
+        val: p.val
+      }));
+      const poly = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+      const dots = coords.map((c, i) => {
+        const anchor = i === 0 ? "start" : (i === coords.length - 1 ? "end" : "middle");
+        const dx = i === 0 ? 6 : (i === coords.length - 1 ? -6 : 0);
+        return `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4" fill="#38bdf8" />
+                <text x="${(c.x + dx).toFixed(1)}" y="${(c.y - 8).toFixed(1)}" fill="#cbd5e1" font-size="10" text-anchor="${anchor}">${c.val}</text>`;
+      }).join("");
+      wrap.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:165px;">
+          <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="#334155" />
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${h - padB}" stroke="#334155" />
+          <text x="${padL - 8}" y="${padT + 4}" fill="#94a3b8" font-size="10" text-anchor="end">${maxV} Wh</text>
+          <text x="${padL - 8}" y="${h - padB}" fill="#94a3b8" font-size="10" text-anchor="end">${minV} Wh</text>
+          <text x="${w / 2}" y="${h - 6}" fill="#94a3b8" font-size="10" text-anchor="middle">MeterValues Sample #</text>
+          <polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="${poly}" />
+          ${dots}
+        </svg>`;
+    }
+
+    async function loadNetwork() {
+      const fallbackHost = window.location.hostname || "127.0.0.1";
+      const renderSnippets = host => {
+        document.getElementById("captureSnippets").textContent =
+`# 1. Wireshark Display Filter (OCPP WebSocket + REST API):
+ip.addr == ${host} && (websocket || http)
+
+# 2. tcpdump capture on Linux/WSL (save to .pcap for Wireshark):
+sudo tcpdump -i any host ${host} and port 80 -w ocpp_capture.pcap
+
+# 3. Route tracing & active TCP connections (КМ ЛР 5):
+tracert ${host}
+netstat -ano | findstr ${host}`;
+      };
+      renderSnippets(fallbackHost);
+
+      try {
+        const res = await fetch("/api/network-diagnostics");
+        if (!res.ok) {
+          document.getElementById("runtimeBadge").textContent = `Diag HTTP ${res.status}`;
+          document.getElementById("netProbesBody").innerHTML = `<tr><td colspan="7" class="muted">Diagnostics returned HTTP ${res.status}.</td></tr>`;
+          return;
+        }
+        const d = await res.json();
+        document.getElementById("runtimeBadge").textContent = d.runtime;
+        document.getElementById("netClientIp").textContent = d.client_ip;
+        document.getElementById("netEntryHost").textContent = d.entry_host;
+        document.getElementById("netPodInfo").textContent = `${d.pod_hostname} (${d.pod_ip})`;
+        document.getElementById("netProbesBody").innerHTML = d.probes.map(p => `
+          <tr>
+            <td><strong>${esc(p.service)}</strong></td>
+            <td class="mono">${esc(p.dns_name)}</td>
+            <td class="mono">${esc(p.resolved_ip)}</td>
+            <td class="mono">${esc(p.port)}</td>
+            <td>${esc(p.protocol)}</td>
+            <td><span class="badge ${p.reachable ? "ok" : "err"}">${p.reachable ? "TCP OPEN" : "UNREACHABLE"}</span></td>
+            <td class="mono">${p.rtt_ms != null ? p.rtt_ms + " ms" : esc(p.error || "—")}</td>
+          </tr>`).join("");
+        renderSnippets(String(d.entry_host || fallbackHost).split(":")[0]);
+      } catch (e) {
+        document.getElementById("netProbesBody").innerHTML = `<tr><td colspan="7" class="muted">Diagnostics error: ${esc(e.message)}</td></tr>`;
+      }
+    }
+
+    function fact(n) { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; }
+
+    function erlangC(channels, load) {
+      const rho = load / channels;
+      if (rho >= 1) return { stationary: false, rho, pw: null, lq: null };
+      let sum = 0;
+      for (let m = 0; m < channels; m++) sum += Math.pow(load, m) / fact(m);
+      const last = Math.pow(load, channels) / (fact(channels) * (1 - rho));
+      const p0 = 1 / (sum + last);
+      const pw = last * p0;
+      return { stationary: true, rho, pw, lq: pw * (rho / (1 - rho)) };
+    }
+
+    function solveSystem(Lambda, t1, N, mode, p, t2, C) {
+      if (mode === 1 || p <= 0) {
+        const m1 = erlangC(N, Lambda * t1);
+        const lambdaCrit = N / t1;
+        if (!m1.stationary) return { stationary: false, rho1: m1.rho, lambdaCrit };
+        const L = m1.lq, W = L / Lambda;
+        return { stationary: true, rho1: m1.rho, pw: m1.pw, L, W, U: W + t1, lambdaCrit };
+      }
+      const m1 = erlangC(N, (Lambda / (1 - p)) * t1);
+      const m2 = erlangC(C, ((p * Lambda) / (1 - p)) * t2);
+      const lambdaCrit = Math.min((N * (1 - p)) / t1, (C * (1 - p)) / (p * t2));
+      if (!m1.stationary || !m2.stationary) return { stationary: false, rho1: m1.rho, lambdaCrit };
+      const L = m1.lq + m2.lq, W = L / Lambda;
+      return { stationary: true, rho1: m1.rho, pw: m1.pw, L, W, U: W + (t1 + p * t2) / (1 - p), lambdaCrit };
+    }
+
+    function syncLambdaFromLive() {
+      document.getElementById("smoLambda").value = (measuredLambda && measuredLambda > 0) ? measuredLambda : 40;
+      calcSMO();
+    }
+
+    function calcSMO() {
+      const Lambda = Math.max(0.01, Number(document.getElementById("smoLambda").value) || 40);
+      const t1 = Math.max(0.0001, (Number(document.getElementById("smoTheta1").value) || 25) / 1000);
+      const N = Math.max(1, Math.min(10, Math.round(Number(document.getElementById("smoN").value) || 2)));
+      const mode = Number(document.getElementById("smoMode").value);
+      const p = Math.max(0, Math.min(0.9, Number(document.getElementById("smoP").value) || 0));
+      const t2 = Math.max(0.0001, (Number(document.getElementById("smoTheta2").value) || 8) / 1000);
+      const C = Math.max(1, Math.round(Number(document.getElementById("smoC").value) || 4));
+
+      const res = solveSystem(Lambda, t1, N, mode, p, t2, C);
+      document.getElementById("outCritLambda").textContent = `λ_crit = ${res.lambdaCrit.toFixed(2)} req/s`;
+      document.getElementById("outRho").textContent = res.rho1.toFixed(4);
+      const banner = document.getElementById("smoStatusBanner");
+
+      if (!res.stationary) {
+        banner.innerHTML = `<span class="badge err">NON-STATIONARY (ρ ≥ 1): Increase replicas N or keep Λ &lt; ${res.lambdaCrit.toFixed(2)} req/s.</span>`;
+        document.getElementById("outL").textContent = "∞";
+        document.getElementById("outW").textContent = "∞";
+        document.getElementById("outU").textContent = "∞";
+        document.getElementById("outPw").textContent = "Erlang-C P(W>0) = 1.0";
+        document.getElementById("outLittle").textContent = "Stationarity violated";
+      } else {
+        banner.innerHTML = `<span class="badge ok">STATIONARY (ρ₁ = ${res.rho1.toFixed(3)} &lt; 1): Handles Λ = ${Lambda} req/s with N = ${N} replica(s).</span>`;
+        document.getElementById("outL").textContent = res.L.toFixed(4);
+        document.getElementById("outW").textContent = (res.W * 1000).toFixed(2) + " ms";
+        document.getElementById("outU").textContent = (res.U * 1000).toFixed(2) + " ms";
+        document.getElementById("outPw").textContent = `Erlang-C P(W>0) = ${(res.pw * 100).toFixed(2)}%`;
+        document.getElementById("outLittle").textContent = `Little's Law: Λ·W = ${(Lambda * res.W).toFixed(4)} = L`;
+      }
+
+      const rows = [1, 2, 3, 4, 5].map(n => ({ n, ...solveSystem(Lambda, t1, n, mode, p, t2, C) }));
+      document.getElementById("smoTableBody").innerHTML = rows.map(r => `
+        <tr class="${r.n === N ? "selected" : ""}">
+          <td class="mono"><strong>N = ${r.n}</strong>${r.n === 2 ? " (AKS)" : ""}</td>
+          <td class="mono">${r.rho1.toFixed(3)}</td>
+          <td class="mono">${r.stationary ? (r.pw * 100).toFixed(2) + "%" : "—"}</td>
+          <td class="mono">${r.stationary ? r.L.toFixed(4) : "нестац."}</td>
+          <td class="mono">${r.stationary ? (r.W * 1000).toFixed(2) : "нестац."}</td>
+          <td class="mono">${r.stationary ? (r.U * 1000).toFixed(2) : "нестац."}</td>
+          <td><span class="badge ${r.stationary ? "ok" : "err"}">${r.stationary ? "Stationary" : "Overload"}</span></td>
+        </tr>`).join("");
+      renderSMOSVG(rows);
+    }
+
+    function renderSMOSVG(rows) {
+      const box = document.getElementById("smoChart");
+      const valid = rows.filter(r => r.stationary);
+      if (!valid.length) {
+        box.innerHTML = '<div class="muted" style="padding:30px;text-align:center;">All N = 1..5 are overloaded (ρ ≥ 1).</div>';
+        return;
+      }
+      const w = 520, h = 225, padL = 62, padR = 24, padT = 22, padB = 34;
+      const maxW = Math.max(...valid.map(r => r.W * 1000), 1);
+      const xPos = n => padL + ((n - 1) / 4) * (w - padL - padR);
+      const yPos = ms => h - padB - (ms / maxW) * (h - padT - padB);
+      const pts = valid.map(r => `${xPos(r.n).toFixed(1)},${yPos(r.W * 1000).toFixed(1)}`).join(" ");
+      const markers = rows.map(r => {
+        const x = xPos(r.n);
+        if (!r.stationary) {
+          return `<text x="${x}" y="${padT + 10}" fill="#f87171" font-size="11" text-anchor="middle">∞</text>
+                  <text x="${x}" y="${h - 12}" fill="#94a3b8" font-size="11" text-anchor="middle">N=${r.n}</text>`;
+        }
+        const y = yPos(r.W * 1000);
+        return `<circle cx="${x}" cy="${y}" r="5" fill="#34d399" />
+                <text x="${x}" y="${y - 9}" fill="#e2e8f0" font-size="10" text-anchor="middle">${(r.W * 1000).toFixed(1)}ms</text>
+                <text x="${x}" y="${h - 12}" fill="#94a3b8" font-size="11" text-anchor="middle">N=${r.n}</text>`;
+      }).join("");
+      box.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:225px;">
+          <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="#334155" />
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${h - padB}" stroke="#334155" />
+          <text x="${padL - 8}" y="${padT + 4}" fill="#94a3b8" font-size="10" text-anchor="end">${maxW.toFixed(1)} ms</text>
+          <text x="${padL - 8}" y="${h - padB}" fill="#94a3b8" font-size="10" text-anchor="end">0 ms</text>
+          <polyline fill="none" stroke="#34d399" stroke-width="2.5" points="${pts}" />
+          ${markers}
+        </svg>`;
+    }
+
+    function setupPolling() {
+      if (refreshTimer) clearInterval(refreshTimer);
+      refreshTimer = setInterval(() => {
+        if (document.getElementById("autoRefresh").checked) refreshAll();
+      }, 2000);
+    }
+
+    refreshAll();
+    loadNetwork();
+    calcSMO();
+    setupPolling();
+  </script>
+</body>
+</html>
